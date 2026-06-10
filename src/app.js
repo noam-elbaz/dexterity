@@ -6,7 +6,7 @@
 // State machine:  boot ─► calibrate ─► track   (recalibrate returns to calibrate)
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { HandTracker } from './handTracker.js';
 import { Calibrator } from './calibration.js';

@@ -3,10 +3,18 @@
 // Uses the TensorFlow.js `hand-pose-detection` model. Prefers the MediaPipe
 // runtime (best 3D quality) and transparently falls back to the pure-TFJS
 // runtime if the MediaPipe WASM assets fail to load.
-//
-// Relies on these UMD globals being present (loaded via <script> in index.html):
-//   handPoseDetection, tf (core + backend-webgl), Hands (@mediapipe/hands)
 
+import * as tf from '@tensorflow/tfjs-core';
+import '@tensorflow/tfjs-converter';
+import '@tensorflow/tfjs-backend-webgl';
+import * as handPoseDetection from '@tensorflow-models/hand-pose-detection';
+// Loads the @mediapipe/hands UMD and exposes the `Hands` global it installs;
+// hand-pose-detection imports that same `Hands` binding (see vite.config.js).
+import { ensureMediapipeHands } from '@mediapipe/hands';
+
+// The MediaPipe runtime still fetches its WASM + model files at runtime from
+// this path. Pointing at the CDN keeps the npm install lean; copy the assets
+// into /public and change this to run fully offline.
 const MEDIAPIPE_SOLUTION_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands';
 
 export class HandTracker {
@@ -59,13 +67,12 @@ export class HandTracker {
 
   /** Create the detector. Tries MediaPipe runtime, falls back to TFJS. */
   async createDetector() {
-    if (typeof handPoseDetection === 'undefined') {
-      throw new Error('hand-pose-detection library failed to load (check network).');
-    }
-
     const model = handPoseDetection.SupportedModels.MediaPipeHands;
 
     try {
+      // Make sure the `Hands` constructor is on the page before we ask
+      // hand-pose-detection to use the mediapipe runtime.
+      await ensureMediapipeHands();
       this.detector = await handPoseDetection.createDetector(model, {
         runtime: 'mediapipe',
         solutionPath: MEDIAPIPE_SOLUTION_PATH,
@@ -75,12 +82,10 @@ export class HandTracker {
       this.runtime = 'mediapipe';
     } catch (err) {
       console.warn('MediaPipe runtime failed, falling back to TFJS runtime.', err);
-      if (typeof tf !== 'undefined') {
-        try {
-          await tf.setBackend('webgl');
-          await tf.ready();
-        } catch (_) {/* backend may already be set */}
-      }
+      try {
+        await tf.setBackend('webgl');
+        await tf.ready();
+      } catch (_) {/* backend may already be set */}
       this.detector = await handPoseDetection.createDetector(model, {
         runtime: 'tfjs',
         modelType: 'full',

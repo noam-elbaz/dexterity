@@ -5,23 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dexterity — 3D Two-Hand Tracking</title>
   <link rel="stylesheet" href="./styles.css" />
-
-  <!-- three.js via import map (ES modules) -->
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.184.0/examples/jsm/"
-    }
-  }
-  </script>
-
-  <!-- TensorFlow.js + MediaPipe Hands (UMD globals, loaded before the module) -->
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection"></script>
+  <!-- All libraries are bundled by Vite from node_modules (see src/app.js). -->
 </head>
 <body>
   <!-- top status pill -->

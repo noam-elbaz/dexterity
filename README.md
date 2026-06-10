@@ -28,24 +28,25 @@ for each, in real time, using:
 
 ## Run it
 
-The camera API requires a **secure context**, so open the page over
-`http://localhost` (or `https://`) — not `file://`.
+Requires [Node.js](https://nodejs.org/) 18+. The libraries are installed from
+npm and bundled by [Vite](https://vite.dev/).
 
 ```bash
-# from the project root, start any static server, e.g.:
-python3 -m http.server 8000
-# then visit:
-#   http://localhost:8000/
+npm install      # install dependencies
+npm run dev      # start the dev server (opens http://localhost:5173)
 ```
 
-Or with Node:
+For a production build:
 
 ```bash
-npx serve .
+npm run build    # bundle into dist/
+npm run preview  # serve the built dist/ locally
 ```
 
-Allow camera access when prompted, click **Start calibration**, hold both hands
-open toward the camera for ~3 seconds, and start moving.
+The camera API requires a **secure context** — `localhost` (what the dev server
+uses) and `https://` both qualify; `file://` does not. Allow camera access when
+prompted, click **Start calibration**, hold both hands open toward the camera
+for ~3 seconds, and start moving.
 
 ## Controls
 
@@ -74,16 +75,27 @@ webcam ─► hand-pose-detection (MediaPipe Hands)
 
 ### Project structure
 
-| File                   | Responsibility                                            |
-| ---------------------- | --------------------------------------------------------- |
-| `index.html`           | Layout, library `<script>` tags, three.js import map      |
-| `styles.css`           | UI styling                                                |
-| `src/app.js`           | State machine, transform, detection + render loops, UI    |
-| `src/handTracker.js`   | Camera + detector lifecycle (MediaPipe runtime, TFJS fallback) |
-| `src/handModel.js`     | three.js articulated hand mesh                            |
-| `src/calibration.js`   | Per-hand size registration                                |
-| `src/oneEuroFilter.js` | One Euro adaptive smoothing                               |
-| `src/constants.js`     | Hand topology (landmarks, bones, palm, joint sizing)      |
+| File                          | Responsibility                                            |
+| ----------------------------- | --------------------------------------------------------- |
+| `index.html`                  | Layout; loads `src/app.js` as a module (Vite bundles deps) |
+| `vite.config.js`              | Build config + `@mediapipe/hands` alias (see note below)  |
+| `styles.css`                  | UI styling                                                |
+| `src/app.js`                  | State machine, transform, detection + render loops, UI    |
+| `src/handTracker.js`          | Camera + detector lifecycle (MediaPipe runtime, TFJS fallback) |
+| `src/handModel.js`            | three.js articulated hand mesh                            |
+| `src/calibration.js`          | Per-hand size registration                                |
+| `src/oneEuroFilter.js`        | One Euro adaptive smoothing                               |
+| `src/constants.js`            | Hand topology (landmarks, bones, palm, joint sizing)      |
+| `src/shims/mediapipe-hands.js`| Loads the `@mediapipe/hands` UMD as a script (see note)   |
+
+> **`@mediapipe/hands` note.** That package is a Closure-compiled UMD that
+> installs a `Hands` global as a side effect and declares `sideEffects: []`, so a
+> bundler tree-shakes it away. The shim emits `hands.js` as an asset, injects it
+> as a classic `<script>` (its intended usage), and re-exports the resulting
+> global as a live binding for `hand-pose-detection`. Its WASM/model files are
+> still fetched from `solutionPath` (a CDN); to go fully offline, copy
+> `node_modules/@mediapipe/hands/*.{wasm,data,tflite,binarypb,js}` into
+> `public/` and point `solutionPath` there.
 
 ## Notes & tips
 
