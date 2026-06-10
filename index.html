@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dexterity — 3D Two-Hand Tracking</title>
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- three.js via import map (ES modules) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.184.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <!-- TensorFlow.js + MediaPipe Hands (UMD globals, loaded before the module) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection"></script>
+</head>
+<body>
+  <!-- top status pill -->
+  <div id="status" class="status">Starting…</div>
+
+  <!-- HUD (bottom-left) -->
+  <div id="hud" class="hud">
+    <div><span class="k">FPS</span> <span id="fps">0</span></div>
+    <div><span class="k">Hands</span> <span id="hand-count">0</span></div>
+    <div><span class="k">Depth L</span> <span id="depth-l">—</span></div>
+    <div><span class="k">Depth R</span> <span id="depth-r">—</span></div>
+    <div><span class="k">Runtime</span> <span id="runtime">—</span></div>
+  </div>
+
+  <!-- control panel (top-right) -->
+  <div id="controls" class="controls">
+    <div class="ctrl-title">Controls</div>
+    <label class="ctrl-row">
+      <span>Smoothing</span>
+      <input id="smoothing" type="range" min="0.3" max="5" step="0.1" value="1.5" />
+    </label>
+    <label class="ctrl-row">
+      <span>Responsiveness</span>
+      <input id="responsiveness" type="range" min="0.05" max="0.6" step="0.01" value="0.3" />
+    </label>
+    <label class="ctrl-row checkbox">
+      <input id="palm-toggle" type="checkbox" checked />
+      <span>Show palm surface</span>
+    </label>
+    <div class="ctrl-buttons">
+      <button id="btn-recal" class="btn small">Recalibrate (C)</button>
+      <button id="btn-reset-view" class="btn small">Reset view</button>
+    </div>
+    <div class="hint">Drag to orbit · scroll to zoom</div>
+  </div>
+
+  <!-- calibration / intro panel (center) -->
+  <div id="calib-panel" class="calib-panel">
+    <h1 class="title">Dexterity</h1>
+    <p class="subtitle">Real-time two-hand 3D tracking</p>
+    <div id="calib-ring" class="ring">
+      <div class="ring-inner"><span id="calib-pct">0%</span></div>
+    </div>
+    <p id="calib-text" class="calib-text">
+      We will register your hand size for accurate depth &amp; scale.
+    </p>
+    <div class="calib-buttons">
+      <button id="btn-start" class="btn primary hidden">Start calibration</button>
+      <button id="btn-skip" class="btn hidden">Skip</button>
+    </div>
+  </div>
+
+  <!-- camera feed picture-in-picture (bottom-right) -->
+  <div id="pip" class="pip">
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="pip-overlay"></canvas>
+    <div class="pip-label">camera</div>
+  </div>
+
+  <!-- error overlay -->
+  <div id="error" class="error hidden">
+    <div class="error-card">
+      <h2>Something went wrong</h2>
+      <p id="error-text"></p>
+      <p class="error-hint">
+        The camera needs a secure context — open this page via
+        <code>http://localhost</code> or <code>https://</code>, and allow
+        camera access when prompted.
+      </p>
+    </div>
+  </div>
+
+  <!-- transient toast -->
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
