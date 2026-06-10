@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 
 import { HandTracker } from './handTracker.js';
 import { Calibrator } from './calibration.js';
@@ -26,7 +27,9 @@ const TARGET_SPAN = 3.4;         // rendered world size of wrist→middle_mcp sp
 const BASE_UNIT = 0.5;           // world size of one joint-radius unit
 const DEPTH_GAIN = 10;           // apparent-size → z translation strength
 const DEPTH_CLAMP = 9;           // max |z| translation from depth
-const HAND_COLORS = { Left: 0x4fd1ff, Right: 0xff7a59 };
+// Playful, candy-bright palette (3D mesh + matching PiP overlay).
+const HAND_COLORS = { Left: 0x35e3c4, Right: 0xff77c8 };
+const HAND_CSS = { Left: '#35e3c4', Right: '#ff77c8' };
 
 // ───────────────────────────── DOM references ───────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -59,7 +62,7 @@ const els = {
 const tracker = new HandTracker();
 const calibrator = new Calibrator({ requiredFrames: 90 });
 
-let scene, camera, renderer, controls, pipCtx;
+let scene, camera, renderer, outline, controls, pipCtx;
 let planeW = 16, planeH = 16, videoW = 640, videoH = 480;
 let state = 'boot';
 let running = true;
@@ -92,6 +95,14 @@ function initScene() {
   renderer.domElement.id = 'three-canvas';
   document.body.appendChild(renderer.domElement);
 
+  // Cartoon ink outline around every mesh (pairs with the toon materials).
+  outline = new OutlineEffect(renderer, {
+    defaultThickness: 0.0045,
+    defaultColor: [0.03, 0.03, 0.08],
+    defaultAlpha: 0.9,
+    defaultKeepAlive: true,
+  });
+
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -100,14 +111,18 @@ function initScene() {
   controls.maxDistance = 40;
   controls.target.set(0, 0, 0);
 
-  // Lighting — soft fill + two rim/key lights for shape readability.
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x202533, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.1);
+  // Lighting — bright & cheerful: strong hemisphere fill, a warm key, a cool
+  // rim, and a soft front fill so the toon shading stays vivid head-on.
+  scene.add(new THREE.HemisphereLight(0xdcecff, 0x2a2740, 1.15));
+  const key = new THREE.DirectionalLight(0xfff3e0, 1.15);
   key.position.set(6, 10, 12);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x88aaff, 0.7);
+  const rim = new THREE.DirectionalLight(0x9ad7ff, 0.75);
   rim.position.set(-8, 4, -6);
   scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+  fill.position.set(0, 1, 14);
+  scene.add(fill);
 
   // Faint floor grid + far wall as depth references.
   const grid = new THREE.GridHelper(80, 40, 0x2a3550, 0x18203a);
@@ -128,6 +143,7 @@ function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  outline.setSize(window.innerWidth, window.innerHeight);
   computePlane();
 }
 
@@ -250,7 +266,7 @@ function renderLoop() {
     slots.Left.mesh.update(lerp);
     slots.Right.mesh.update(lerp);
   }
-  renderer.render(scene, camera);
+  outline.render(scene, camera);
   drawPip();
   updateHud();
 }
@@ -270,7 +286,7 @@ function drawPip() {
 
   for (const h of latestHands) {
     if (!h.keypoints) continue;
-    const color = h.handedness === 'Left' ? '#4fd1ff' : '#ff7a59';
+    const color = HAND_CSS[h.handedness === 'Left' ? 'Left' : 'Right'];
     pipCtx.strokeStyle = color;
     pipCtx.fillStyle = color;
     pipCtx.lineWidth = 2;

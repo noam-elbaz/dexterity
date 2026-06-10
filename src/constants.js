@@ -39,25 +39,39 @@ export const HAND_CONNECTIONS = [
 // Triangles used to fill in a rough palm surface (fan from wrist across the
 // metacarpal ridge). Keeps the model reading as a hand rather than a spider.
 export const PALM_FACES = [
-  [0, 1, 5],
+  [0, 2, 5],
   [0, 5, 9],
   [0, 9, 13],
   [0, 13, 17],
 ];
 
-// Per-landmark joint radius multipliers (× baseUnit). The wrist is the chunkiest
-// joint, knuckles next, finger tips smallest — this taper makes the assembled
-// spheres + bones read like a real hand.
+// ── Simplified "cartoon" model ──────────────────────────────────────────────
+// Keep only the wrist, the knuckles, and the fingertips — dropping the
+// in-between finger joints (PIP/DIP/IP). Each finger collapses to a single
+// chunky segment from its knuckle straight to its tip.
+export const SIMPLE_POINTS = [
+  WRIST, // 0
+  2, 5, 9, 13, 17, // knuckles: thumb_mcp + the four finger MCPs
+  4, 8, 12, 16, 20, // finger tips
+];
+
+export const SIMPLE_BONES = [
+  [2, 4], // thumb  (knuckle → tip)
+  [5, 8], // index
+  [9, 12], // middle
+  [13, 16], // ring
+  [17, 20], // pinky
+];
+
+// Per-landmark joint radius multipliers (× baseUnit). Tuned for a chunky,
+// cartoonish hand: a big rounded palm/wrist, fat knuckles, and bulbous
+// fingertips. Only the SIMPLE_POINTS indices are actually rendered.
 export const JOINT_RADII = (() => {
-  const r = new Array(NUM_LANDMARKS).fill(0.34);
-  r[WRIST] = 0.95;
-  // CMC / MCP knuckle row
-  for (const i of [1, 5, 9, 13, 17]) r[i] = 0.6;
-  // PIP / IP row
-  for (const i of [2, 6, 10, 14, 18]) r[i] = 0.5;
-  // DIP row
-  for (const i of [3, 7, 11, 15, 19]) r[i] = 0.42;
-  // finger tips
-  for (const i of [4, 8, 12, 16, 20]) r[i] = 0.32;
+  const r = new Array(NUM_LANDMARKS).fill(0.5);
+  r[WRIST] = 1.2; // chunky palm anchor
+  r[2] = 0.72; // thumb knuckle
+  r[5] = 0.84; r[9] = 0.88; r[13] = 0.82; r[17] = 0.7; // finger knuckles
+  r[4] = 0.66; // thumb tip
+  r[8] = 0.72; r[12] = 0.74; r[16] = 0.7; r[20] = 0.62; // finger tips (bulbous)
   return r;
 })();

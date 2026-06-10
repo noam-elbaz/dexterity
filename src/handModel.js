@@ -10,12 +10,27 @@
 import * as THREE from 'three';
 import {
   NUM_LANDMARKS,
-  HAND_CONNECTIONS,
+  SIMPLE_POINTS,
+  SIMPLE_BONES,
   PALM_FACES,
   JOINT_RADII,
 } from './constants.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+// A small stepped gradient gives MeshToonMaterial its flat, cel-shaded "cartoon"
+// banding. Shared across all hand meshes.
+function makeToonGradientMap(steps = 4) {
+  const data = new Uint8Array(steps);
+  for (let i = 0; i < steps; i++) data[i] = Math.round((i / (steps - 1)) * 255);
+  const tex = new THREE.DataTexture(data, steps, 1, THREE.RedFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+const TOON_GRADIENT = makeToonGradientMap(4);
 
 export class HandMesh {
   /**
@@ -38,18 +53,19 @@ export class HandMesh {
     this.justAppeared = false;
     this.visibleAmt = 0; // 0..1 fade factor
 
-    // Shared, fade-able material for joints + bones.
-    this.solidMat = new THREE.MeshStandardMaterial({
+    // Shared, fade-able cel-shaded materials for a cartoon look.
+    const emissive = new THREE.Color(color).multiplyScalar(0.14);
+    this.solidMat = new THREE.MeshToonMaterial({
       color,
-      roughness: 0.45,
-      metalness: 0.15,
+      gradientMap: TOON_GRADIENT,
+      emissive,
       transparent: true,
       opacity: 0,
     });
-    this.palmMat = new THREE.MeshStandardMaterial({
+    this.palmMat = new THREE.MeshToonMaterial({
       color,
-      roughness: 0.7,
-      metalness: 0.05,
+      gradientMap: TOON_GRADIENT,
+      emissive: new THREE.Color(color).multiplyScalar(0.1),
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0,
@@ -65,23 +81,25 @@ export class HandMesh {
   }
 
   _buildJoints() {
-    const sphere = new THREE.SphereGeometry(1, 18, 14); // unit sphere, scaled per joint
-    this.joints = JOINT_RADII.map((mult) => {
+    // One rounded sphere per *retained* landmark (wrist, knuckles, tips).
+    const sphere = new THREE.SphereGeometry(1, 24, 18); // unit sphere, scaled per joint
+    this.joints = SIMPLE_POINTS.map((idx) => {
       const mesh = new THREE.Mesh(sphere, this.solidMat);
-      const radius = mult * this.baseUnit;
+      const radius = JOINT_RADII[idx] * this.baseUnit;
       mesh.scale.setScalar(radius);
       this.group.add(mesh);
-      return { mesh, radius };
+      return { mesh, radius, idx };
     });
   }
 
   _buildBones() {
+    // One fat finger segment (knuckle → tip) per SIMPLE_BONES entry.
     // Unit cylinder aligned to +Y; we reposition/orient/scale it each frame.
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
-    this.bones = HAND_CONNECTIONS.map(([a, b]) => {
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true);
+    this.bones = SIMPLE_BONES.map(([a, b]) => {
       const mesh = new THREE.Mesh(cyl, this.solidMat);
-      // Bone is as thick as the thinner of its two end joints (slight taper feel).
-      const radius = Math.min(this.joints[a].radius, this.joints[b].radius) * 0.82;
+      // Chunky finger: a bit thinner than its end caps so the tips read round.
+      const radius = Math.min(JOINT_RADII[a], JOINT_RADII[b]) * this.baseUnit * 0.82;
       this.group.add(mesh);
       return { mesh, a, b, radius };
     });
@@ -140,8 +158,8 @@ export class HandMesh {
   }
 
   _updateJoints() {
-    for (let i = 0; i < NUM_LANDMARKS; i++) {
-      this.joints[i].mesh.position.copy(this.points[i]);
+    for (const j of this.joints) {
+      j.mesh.position.copy(this.points[j.idx]);
     }
   }
 
